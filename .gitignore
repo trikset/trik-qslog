@@ -1,2 +1,5 @@
 *.pro.user
+*.user
 build-*
+.tmp/
+.local_development.db

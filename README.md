@@ -1,3 +1,5 @@
+[![CI](https://github.com/trikset/trik-qslog/actions/workflows/ci.yml/badge.svg)](https://github.com/trikset/trik-qslog/actions/workflows/ci.yml)
+
 ## QsLog - the simple Qt logger ##
 QsLog is an easy to use logger that is based on Qt's QDebug class. QsLog is released as open source, under the MIT license. 
 

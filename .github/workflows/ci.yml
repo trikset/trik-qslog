@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [master, develop, qt6-*]
+  pull_request:
+    branches: [master]
+
+jobs:
+  qmake:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-qt5
+            os: ubuntu-22.04
+            qt-version: "5.15.2"
+            qt-target: "qt5"
+            spec: linux-g++
+
+          - name: linux-qt6
+            os: ubuntu-24.04
+            qt-version: "6.7.3"
+            qt-target: "qt6"
+            spec: linux-g++
+
+          - name: macos-qt5
+            os: macos-13
+            qt-version: "5.15.2"
+            qt-target: "qt5"
+            spec: macx-clang
+
+          - name: macos-qt6
+            os: macos-14
+            qt-version: "6.7"
+            qt-target: "qt6"
+            spec: macx-clang
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt ${{ matrix.qt-version }}
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ matrix.qt-version }}
+          targets: desktop
+          cache: true
+
+      - name: qmake
+        shell: bash
+        run: |
+          mkdir -p build-${{ matrix.qt-target }}
+          cd build-${{ matrix.qt-target }}
+          qmake -spec ${{ matrix.spec }} CONFIG+=release ..
+
+      - name: Build
+        shell: bash
+        run: |
+          cd build-${{ matrix.qt-target }}
+          make -j$(nproc 2>/dev/null || sysctl -n hw.logicalcpu 2>/dev/null || echo 4)
+
+      - name: Build tests
+        shell: bash
+        run: |
+          cd build-${{ matrix.qt-target }}
+          qmake -spec ${{ matrix.spec }} CONFIG+=release ../unittest/unittest.pro
+          make -j$(nproc 2>/dev/null || sysctl -n hw.logicalcpu 2>/dev/null || echo 4)
+
+      - name: Test
+        shell: bash
+        run: |
+          cd build-${{ matrix.qt-target }}
+          ./QsLogUnitTest
+
+  cmake:
+    strategy:
+      fail-fast: false
+      matrix:
+        qt-major: ["5", "6"]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt ${{ matrix.qt-major }}
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ matrix.qt-major == '5' && '5.15.2' || '6.7.3' }}
+          targets: desktop
+          cache: true
+
+      - name: Configure
+        run: |
+          cmake -B build-cmake${{ matrix.qt-major }} \
+                -DQT_VERSION_MAJOR=${{ matrix.qt-major }} \
+                -DQS_LOG_BUILD_TESTS=ON
+
+      - name: Build
+        run: cmake --build build-cmake${{ matrix.qt-major }}
+
+      - name: Test
+        run: ctest --test-dir build-cmake${{ matrix.qt-major }} --output-on-failure
